@@ -1,7 +1,7 @@
 import sqlite3
 
-def save_datasets(datasets):
-    with sqlite3.connect("databases.db") as con:
+def save_datasets(datasets, filename):
+    with sqlite3.connect(filename) as con:
         con.execute("""
             CREATE TABLE IF NOT EXISTS datasets (
                 url TEXT PRIMARY KEY,
@@ -15,3 +15,4 @@ def save_datasets(datasets):
                VALUES (:url, :name, :source, :description)""",
             datasets,
         )
+    print(f"Saved {len(datasets)} sources to {filename}")

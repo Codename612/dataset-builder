@@ -11,9 +11,12 @@ while True:
     print("Searching sources")
     datasets, errors = search(keyword=keyword, limit=limit)
     print(f"Found {len(datasets)} datasets")
+    print(f"Encountered {len(errors)} errors:")
+    for error in errors:
+        print(error)
     for dataset in datasets:
         print(f"{dataset['name']}: {dataset['url']}")
-    SQL.save_datasets(datasets)
+    SQL.save_datasets(datasets, "databases.db")
     index= int(input())
     try:
         data = load_dataset(datasets[index]["name"], split="train", streaming=True)
