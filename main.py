@@ -16,7 +16,7 @@ while True:
         print(error)
     for dataset in datasets:
         print(f"{dataset['name']}: {dataset['url']}")
-    SQL.save_datasets(datasets, "databases.db")
+    #SQL.save_datasets(datasets, "databases.db")
     choices = input("Numbers to download, e.g. 0,2,3 (Enter to skip): ")
     if choices:
         paths = []

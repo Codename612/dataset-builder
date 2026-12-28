@@ -1,7 +1,14 @@
-import sqlite3
+import os
 
-def save_datasets(datasets, filename="databases.db"):
-    with sqlite3.connect(filename) as con:
+import psycopg
+
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://postgres:devpass@localhost:5432/postgres",
+)
+
+def save_datasets(datasets):
+    with psycopg.connect(DATABASE_URL) as con:
         con.execute("""
             CREATE TABLE IF NOT EXISTS datasets (
                 url TEXT PRIMARY KEY,
@@ -10,9 +17,13 @@ def save_datasets(datasets, filename="databases.db"):
                 description TEXT
             )
         """)
-        con.executemany(
-            """INSERT OR REPLACE INTO datasets
-               VALUES (:url, :name, :source, :description)""",
+        con.cursor().executemany(
+            """INSERT INTO datasets (url, name, source, description)
+               VALUES (%(url)s, %(name)s, %(source)s, %(description)s)
+               ON CONFLICT (url) DO UPDATE SET
+                   name = EXCLUDED.name,
+                   source = EXCLUDED.source,
+                   description = EXCLUDED.description""",
             datasets,
         )
-    print(f"Saved {len(datasets)} sources to {filename}")
+    print(f"Saved {len(datasets)} sources to {DATABASE_URL}")
