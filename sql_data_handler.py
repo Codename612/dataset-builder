@@ -1,6 +1,6 @@
 import sqlite3
 
-def save_datasets(datasets, filename):
+def save_datasets(datasets, filename="databases.db"):
     with sqlite3.connect(filename) as con:
         con.execute("""
             CREATE TABLE IF NOT EXISTS datasets (

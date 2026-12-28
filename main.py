@@ -1,7 +1,7 @@
 from search import search
 import sql_data_handler as SQL
 from datasets import load_dataset
-
+from export import export, combine
 
 while True:
     keyword = input("Enter keyword: ")
@@ -17,9 +17,15 @@ while True:
     for dataset in datasets:
         print(f"{dataset['name']}: {dataset['url']}")
     SQL.save_datasets(datasets, "databases.db")
-    index= int(input())
-    try:
-        data = load_dataset(datasets[index]["name"], split="train", streaming=True)
-        print(list(data.take(5)))
-    except Exception as e:
-        print(f"Couldn't load {datasets[index]['name']}: {e}")
+    choices = input("Numbers to download, e.g. 0,2,3 (Enter to skip): ")
+    if choices:
+        paths = []
+        for c in choices.split(","):
+            try:
+                paths.extend(export(datasets[int(c)]))
+            except Exception as e:
+                print(f"Export of {c} failed: {e}")
+        try:
+            print("Saved:", combine(paths))
+        except Exception as e:
+            print(f"Combine failed: {e}")
