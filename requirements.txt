@@ -3,3 +3,5 @@ datasets>=4
 fastapi
 uvicorn
 psycopg[binary]
+azure-storage-blob
+huggingface_hub

@@ -4,6 +4,7 @@ from search import search
 import sql_data_handler as SQL
 import os
 import secrets
+import originals
 
 app = FastAPI()
 
@@ -32,3 +33,11 @@ def preview_route(name: str, limit: int = Query(20, ge=1, le=100), offset:int = 
     if not rows:
         raise HTTPException(404, "No rows  found. Import dataset first.")
     return {"rows":rows}
+
+@app.post("/originals", dependencies=[Depends(require_key)])
+def originals_route(name: str):
+    try:
+        files = originals.save_originals(name)
+    except Exception as e:
+        raise HTTPException(400, f"{type(e).__name__}: {e}")
+    return {"dataset":name, "files": files}
