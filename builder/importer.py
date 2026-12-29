@@ -5,7 +5,7 @@ import psycopg
 from datasets import load_dataset
 from psycopg.types.json import Jsonb
 
-from sql_data_handler import DATABASE_URL
+from .sql_data_handler import DATABASE_URL
 
 def _clean(v):
     if isinstance(v, str):

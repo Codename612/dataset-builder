@@ -1,7 +1,7 @@
-from search import search
-import sql_data_handler as SQL
+from builder.search import search
+from builder import sql_data_handler as SQL
 from datasets import load_dataset
-from export import export, combine
+from builder.export import export, combine
 
 while True:
     keyword = input("Enter keyword: ")

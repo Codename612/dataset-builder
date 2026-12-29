@@ -1,10 +1,9 @@
 from fastapi import FastAPI, Query, HTTPException, Depends, Header
-import importer
-from search import search
-import sql_data_handler as SQL
+from builder import importer, originals
+from builder.search import search
+from builder import sql_data_handler as SQL
 import os
 import secrets
-import originals
 
 app = FastAPI()
 

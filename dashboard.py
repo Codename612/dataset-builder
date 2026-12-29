@@ -1,10 +1,10 @@
-import sqlite3
+import psycopg
 import pandas as pd
 import streamlit as st
-from search import search
-import sql_data_handler as SQL
+from builder.search import search
+from builder import sql_data_handler as SQL
 
-con = sqlite3.connect("databases.db", uri=True)
+con = psycopg.connect("databases.db", uri=True)
 df = pd.read_sql("SELECT * FROM datasets", con)
 
 st.title("Saved datasets")
@@ -26,7 +26,7 @@ if limit and keyword:
     st.text(f"Encountered {len(errors)} errors:")
     for error in errors:
         st.text(error)
-    SQL.save_datasets(datasets, "databases.db")
+    SQL.save_datasets(datasets)
 if command:
     try:
         cur = con.execute(command)
