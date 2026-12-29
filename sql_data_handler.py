@@ -27,4 +27,4 @@ def save_datasets(datasets):
                    description = EXCLUDED.description""",
             datasets,
         )
-    print(f"Saved {len(datasets)} sources")
+    #print(f"Saved {len(datasets)} sources")
