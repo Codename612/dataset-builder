@@ -36,3 +36,11 @@ def filter_rows(dataset, column, op, value):
             raise ValueError("No rows match, so nothing was deleted")
         deleted = con.execute(f"DELETE FROM import_rows WHERE dataset = %(dataset)s AND NOT {keep}",params).rowcount
     return {"kept": keep, "deleted":deleted}
+
+def columns(dataset):
+    with psycopg.connect(DATABASE_URL) as con:
+        cur = con.execute(
+            """SELECT key, array_agg(DISTINCT jsonb_typeof(value))
+               FROM import_rows, jsonb_each(data)
+               WHERE dataset = %s GROUP BY key ORDER BY key""", (dataset,))
+        return [{"name": name, "types": types} for name, types in cur.fetchall()]

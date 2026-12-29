@@ -63,3 +63,10 @@ def filter_route(f: RowFilter):
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"dataset": f.name, **result}
+
+@app.get("/columns")
+def columns_route(name: str):
+    columns = editor.columns(name)
+    if not columns:
+        raise HTTPException(404, "No columns found. Import dataset first.")
+    return {"dataset": name, "columns":columns}
