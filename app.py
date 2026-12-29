@@ -1,9 +1,10 @@
 from fastapi import FastAPI, Query, HTTPException, Depends, Header
-from builder import importer, originals
+from builder import importer, originals, editor
 from builder.search import search
 from builder import sql_data_handler as SQL
 import os
 import secrets
+from pydantic import BaseModel
 
 app = FastAPI()
 
@@ -40,3 +41,25 @@ def originals_route(name: str):
     except Exception as e:
         raise HTTPException(400, f"{type(e).__name__}: {e}")
     return {"dataset":name, "files": files}
+
+@app.post("/drop-column", dependencies=[Depends(require_key)])
+def drop_column_route(name: str, column: str):
+    try:
+        rows = editor.drop_column(name, column)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"dataset":name, "dropped":column, "rows":rows}
+
+class RowFilter(BaseModel):
+    name: str
+    column: str
+    op: str
+    value: str | int | float | bool
+
+@app.post("/filter", dependencies=[Depends(require_key)])
+def filter_route(f: RowFilter):
+    try:
+        result = editor.filter_rows(f.name, f.column, f.op, f.value)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"dataset": f.name, **result}
