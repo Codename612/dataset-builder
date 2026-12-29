@@ -1,12 +1,34 @@
-from fastapi import FastAPI, Query
-
+from fastapi import FastAPI, Query, HTTPException, Depends, Header
+import importer
 from search import search
 import sql_data_handler as SQL
+import os
+import secrets
 
 app = FastAPI()
+
+def require_key(x_api_key: str = Header("")):
+    expected = os.getenv("IMPORT_API_KEY", "")
+    if not expected or not secrets.compare_digest(x_api_key.encode(), expected.encode()):
+        raise HTTPException(401, "Invalid API key")
 
 @app.get("/search")
 def search_datasets(keyword: str = Query(pattern=r"\S"), limit : int = Query(5, ge=1, le=25),):
     datasets, errors = search(keyword, limit)
     SQL.save_datasets(datasets)
     return {"results": datasets, "errors": errors}
+
+@app.post("/import", dependencies=[Depends(require_key)])
+def import_route(name: str, config: str | None = None, split: str = "train", cap: int = Query(1000, ge=1, le=1000)):
+    try:
+        count = importer.import_dataset(name, config, split, cap)
+    except Exception as e:
+        raise HTTPException(400, f"{type(e).__name__}: {e}")
+    return {"dataset": name, "rows": count}
+
+@app.get("/preview")
+def preview_route(name: str, limit: int = Query(20, ge=1, le=100), offset:int = Query(0, ge=0)):
+    rows = importer.preview(name, limit, offset)
+    if not rows:
+        raise HTTPException(404, "No rows  found. Import dataset first.")
+    return {"rows":rows}

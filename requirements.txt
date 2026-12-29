@@ -1,5 +1,5 @@
 requests>=2.31
-datasets>=2.14
+datasets>=4
 fastapi
 uvicorn
 psycopg[binary]
