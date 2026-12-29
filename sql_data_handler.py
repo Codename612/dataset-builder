@@ -2,9 +2,10 @@ import os
 
 import psycopg
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:devpass@localhost:5432/postgres",
+DATABASE_URL = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("AZURE_POSTGRESQL_CONNECTIONSTRING")
+    or "postgresql://postgres:devpass@localhost:5432/postgres"
 )
 
 def save_datasets(datasets):
