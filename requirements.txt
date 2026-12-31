@@ -5,3 +5,4 @@ uvicorn
 psycopg[binary]
 azure-storage-blob
 huggingface_hub
+openai

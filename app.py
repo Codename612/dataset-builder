@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Query, HTTPException, Depends, Header
-from builder import importer, originals, editor
+from builder import importer, originals, editor, agent
 from builder.search import search
 from builder import sql_data_handler as SQL
 import os
@@ -70,3 +70,25 @@ def columns_route(name: str):
     if not columns:
         raise HTTPException(404, "No columns found. Import dataset first.")
     return {"dataset": name, "columns":columns}
+
+class AgentPrompt(BaseModel):
+    name: str
+    prompt: str
+
+class AgentActions(BaseModel):
+    name: str
+    actions: list[dict]
+
+@app.post("/agent/plan", dependencies=[Depends(require_key)])
+def agent_plan_route(body: AgentPrompt):
+    try:
+        return agent.plan(body.name, body.prompt)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.post("/agent/apply", dependencies=[Depends(require_key)])
+def agent_apply_route(body: AgentActions):
+    try:
+        return {"results": agent.apply(body.name, body.actions)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))

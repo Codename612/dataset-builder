@@ -35,7 +35,7 @@ def filter_rows(dataset, column, op, value):
         if kept == 0:
             raise ValueError("No rows match, so nothing was deleted")
         deleted = con.execute(f"DELETE FROM import_rows WHERE dataset = %(dataset)s AND NOT {keep}",params).rowcount
-    return {"kept": keep, "deleted":deleted}
+    return {"kept": kept, "deleted":deleted}
 
 def columns(dataset):
     with psycopg.connect(DATABASE_URL) as con:
