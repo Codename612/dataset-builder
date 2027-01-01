@@ -22,13 +22,13 @@ def require_key(x_api_key: str = Header("")):
     if not expected or not secrets.compare_digest(x_api_key.encode(), expected.encode()):
         raise HTTPException(401, "Invalid API key")
 
-@app.get("/search")
+@router.get("/search")
 def search_datasets(keyword: str = Query(pattern=r"\S"), limit : int = Query(5, ge=1, le=25),):
     datasets, errors = search(keyword, limit)
     SQL.save_datasets(datasets)
     return {"results": datasets, "errors": errors}
 
-@app.post("/import", dependencies=[Depends(require_key)])
+@router.post("/import", dependencies=[Depends(require_key)])
 def import_route(name: str, config: str | None = None, split: str = "train", cap: int = Query(1000, ge=1, le=1000)):
     try:
         dataset_id, count = importer.import_dataset(name, config, split, cap)
@@ -36,14 +36,14 @@ def import_route(name: str, config: str | None = None, split: str = "train", cap
         raise HTTPException(400, f"{type(e).__name__}: {e}")
     return {"dataset_id": dataset_id, "dataset": name, "rows": count}
 
-@app.get("/preview")
+@router.get("/preview")
 def preview_route(dataset_id: int, limit: int = Query(20, ge=1, le=2000), offset: int = Query(0, ge=0)):
     rows = importer.preview(dataset_id, limit, offset)
     if not rows:
         raise HTTPException(404, "No rows found. Import dataset first.")
     return {"rows": rows}
 
-@app.post("/originals", dependencies=[Depends(require_key)])
+@router.post("/originals", dependencies=[Depends(require_key)])
 def originals_route(name: str):
     try:
         files = originals.save_originals(name)
@@ -51,7 +51,7 @@ def originals_route(name: str):
         raise HTTPException(400, f"{type(e).__name__}: {e}")
     return {"dataset":name, "files": files}
 
-@app.post("/drop-column", dependencies=[Depends(require_key)])
+@router.post("/drop-column", dependencies=[Depends(require_key)])
 def drop_column_route(dataset_id:int, column: str):
     try:
         rows = editor.drop_column(dataset_id, column)
@@ -65,7 +65,7 @@ class RowFilter(BaseModel):
     op: str
     value: str | int | float | bool
 
-@app.post("/filter", dependencies=[Depends(require_key)])
+@router.post("/filter", dependencies=[Depends(require_key)])
 def filter_route(f: RowFilter):
     try:
         result = editor.filter_rows(f.dataset_id, f.column, f.op, f.value)
@@ -73,7 +73,7 @@ def filter_route(f: RowFilter):
         raise HTTPException(400, str(e))
     return {"dataset": f.dataset_id, **result}
 
-@app.get("/columns")
+@router.get("/columns")
 def columns_route(dataset_id: int):
     columns = editor.columns(dataset_id)
     if not columns:
@@ -88,14 +88,14 @@ class AgentActions(BaseModel):
     dataset_id: int
     actions: list[dict]
 
-@app.post("/agent/plan", dependencies=[Depends(require_key)])
+@router.post("/agent/plan", dependencies=[Depends(require_key)])
 def agent_plan_route(body: AgentPrompt):
     try:
         return agent.plan(body.dataset_id, body.prompt)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
-@app.post("/agent/apply", dependencies=[Depends(require_key)])
+@router.post("/agent/apply", dependencies=[Depends(require_key)])
 def agent_apply_route(body: AgentActions):
     try:
         return {"results": agent.apply(body.dataset_id, body.actions)}
