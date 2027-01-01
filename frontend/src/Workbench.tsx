@@ -24,7 +24,7 @@ export function ImportButton({ name, apiKey, onImported }: { name: string; apiKe
   )
 }
 
-export function DataTable({ id }: { id: number }) {
+export function DataTable({ id, dropping = [] }: { id: number; dropping?: string[] }) {
   const [offset, setOffset] = useState(0)
   const { data, error } = useQuery({
     queryKey: ['preview', id, offset],
@@ -38,11 +38,11 @@ export function DataTable({ id }: { id: number }) {
       {error && <p>{error.message}</p>}
       <div style={{ overflowX: 'auto' }}>
         <table>
-          <thead><tr>{columns.map(c => <th key={c}>{c}</th>)}</tr></thead>
+          <thead><tr>{columns.map(c => <th key={c} className={dropping.includes(c) ? 'dropping' : ''}>{c}</th>)}</tr></thead>
           <tbody>
             {rows.map((row, i) => (
               <tr key={i}>{columns.map(c => (
-                <td key={c}>{typeof row[c] === 'string'
+                <td key={c} className={dropping.includes(c) ? 'dropping' : ''}>{typeof row[c] === 'string' 
                   ? (row[c] as string).slice(0, 200)
                   : JSON.stringify(row[c])}</td>
               ))}</tr>

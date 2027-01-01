@@ -1,8 +1,8 @@
-
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ImportButton, DataTable } from './Workbench'
 import { EditPanel } from './EditPanel'
+import { AgentPanel } from './AgentPanel'
 
 type Dataset = {
   source: string
@@ -28,10 +28,11 @@ async function searchDatasets(keyword: string): Promise<SearchResponse> {
 export default function App() {
   const [text, setText] = useState('')
   const [keyword, setKeyword] = useState('')
-
   
   const queryClient = useQueryClient()
   const [version, setVersion] = useState(0)
+
+  const [dropping, setDropping] = useState<string[]>([])
 
   // API key and imported dataset state
   const [apiKey, setApiKey] = useState(
@@ -49,6 +50,12 @@ export default function App() {
   function submit(e: FormEvent) {
     e.preventDefault()
     setKeyword(text.trim())
+  }
+
+  function refresh(){
+    queryClient.invalidateQueries({ queryKey: ['preview', datasetId] })
+    queryClient.invalidateQueries({ queryKey: ['columns', datasetId] })
+    setVersion(v => v + 1)
   }
 
   return (
@@ -69,13 +76,12 @@ export default function App() {
       {/* Imported dataset table */}
       {datasetId !== null && (
         <>
-          <EditPanel key={datasetId} id={datasetId} apiKey={apiKey}
-            onChanged={() => {
-              queryClient.invalidateQueries({ queryKey: ['preview', datasetId] })
-              queryClient.invalidateQueries({ queryKey: ['columns', datasetId] })
-              setVersion(v => v + 1)
-            }} />
-          <DataTable key={`${datasetId}-${version}`} id={datasetId} />
+          <EditPanel key={`edit-${datasetId}`} id={datasetId} apiKey={apiKey}
+            onChanged={refresh} />
+          <AgentPanel key={`agent-${datasetId}`} id={datasetId} apiKey={apiKey}
+            onDropping={setDropping} onChanged={refresh} />
+          <DataTable key={`${datasetId}-${version}`} id={datasetId}
+            dropping={dropping} />
         </>
       )}
 
@@ -120,10 +126,8 @@ export default function App() {
 
             {/* Hugging Face import button */}
             {d.source === 'huggingface' && (
-              <ImportButton
-                name={d.name}
-                apiKey={apiKey}
-                onImported={setDatasetId}
+              <ImportButton name={d.name} apiKey={apiKey}
+                onImported={id => { setDatasetId(id); setDropping([]) }}
               />
             )}
           </li>
