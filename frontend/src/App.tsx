@@ -1,7 +1,8 @@
 
 import { useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ImportButton, DataTable } from './Workbench'
+import { EditPanel } from './EditPanel'
 
 type Dataset = {
   source: string
@@ -27,6 +28,10 @@ async function searchDatasets(keyword: string): Promise<SearchResponse> {
 export default function App() {
   const [text, setText] = useState('')
   const [keyword, setKeyword] = useState('')
+
+  
+  const queryClient = useQueryClient()
+  const [version, setVersion] = useState(0)
 
   // API key and imported dataset state
   const [apiKey, setApiKey] = useState(
@@ -63,7 +68,15 @@ export default function App() {
 
       {/* Imported dataset table */}
       {datasetId !== null && (
-        <DataTable key={datasetId} id={datasetId} />
+        <>
+          <EditPanel key={datasetId} id={datasetId} apiKey={apiKey}
+            onChanged={() => {
+              queryClient.invalidateQueries({ queryKey: ['preview', datasetId] })
+              queryClient.invalidateQueries({ queryKey: ['columns', datasetId] })
+              setVersion(v => v + 1)
+            }} />
+          <DataTable key={`${datasetId}-${version}`} id={datasetId} />
+        </>
       )}
 
       <form onSubmit={submit}>

@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
-async function request(url:string, init?:RequestInit) {
+export async function request(url:string, init?:RequestInit) {
     const res = await fetch(url, init)
     const body = await res.json().catch(() => null)
     if (!res.ok) throw new Error(body?.detail ?? 'Request failed (${res.status})')
