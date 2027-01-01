@@ -4,6 +4,12 @@ A web app for finding public datasets, importing Hugging Face datasets into Post
 
 Built with FastAPI, PostgreSQL, React and TypeScript, and the OpenAI API.
 
+## Demo
+
+
+https://github.com/user-attachments/assets/c93c653f-c9bb-41a5-8af6-3802b884a06b
+
+
 ## Features
 
 - **Search** five catalogs at once: Hugging Face, Zenodo, data.gov, open.canada.ca and Harvard Dataverse. A source that fails is reported without stopping the others. Results are saved to PostgreSQL.
