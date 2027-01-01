@@ -8,6 +8,34 @@ DATABASE_URL = (
     or "postgresql://postgres:devpass@localhost:5432/postgres"
 )
 
+SCHEMA = """
+        CREATE TABLE IF NOT EXISTS projects (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS project_datasets (
+        id SERIAL PRIMARY KEY,
+        project_id INT NOT NULL REFERENCES projects,
+        hf_name TEXT NOT NULL,
+        config TEXT,
+        split TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS import_rows (
+        dataset_id INT REFERENCES project_datasets
+            ON DELETE CASCADE,
+        row_num INT,
+        data JSONB NOT NULL,
+        PRIMARY KEY (dataset_id, row_num)
+        );
+        INSERT INTO projects (name)
+        SELECT 'Default'
+        WHERE NOT EXISTS (SELECT 1 FROM projects);
+        """
+
+def init_db():
+    with psycopg.connect(DATABASE_URL) as con:
+        con.execute(SCHEMA)
+
 def save_datasets(datasets):
     with psycopg.connect(DATABASE_URL) as con:
         con.execute("""

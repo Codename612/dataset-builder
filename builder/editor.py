@@ -14,14 +14,14 @@ CONDITIONS = {
 }
 
 def _check_column(con, dataset, column):
-    found = con.execute("SELECT 1 FROM import_rows WHERE dataset = %s AND data ? %s::text LIMIT 1", (dataset, column)).fetchone()
+    found = con.execute("SELECT 1 FROM import_rows WHERE dataset_id = %s AND data ? %s::text LIMIT 1", (dataset, column)).fetchone()
     if not found:
         raise ValueError(f"Non column '{column}' in imported dataset '{dataset}'")
 
 def drop_column(dataset, column):
     with psycopg.connect(DATABASE_URL) as con:
         _check_column(con, dataset, column)
-        cur = con.execute("UPDATE import_rows SET data = data - %s::text WHERE dataset = %s",(column, dataset))
+        cur = con.execute("UPDATE import_rows SET data = data - %s::text WHERE dataset_id = %s",(column, dataset))
     return cur.rowcount
 
 def filter_rows(dataset, column, op, value):
@@ -31,10 +31,10 @@ def filter_rows(dataset, column, op, value):
     params = {"dataset": dataset, "column": column, "value": Jsonb(value)}
     with psycopg.connect(DATABASE_URL) as con:
         _check_column(con,dataset, column)
-        kept = con.execute(f"SELECT count(*) FROM import_rows WHERE dataset = %(dataset)s AND {keep}",params).fetchone()[0]
+        kept = con.execute(f"SELECT count(*) FROM import_rows WHERE dataset_id = %(dataset)s AND {keep}",params).fetchone()[0]
         if kept == 0:
             raise ValueError("No rows match, so nothing was deleted")
-        deleted = con.execute(f"DELETE FROM import_rows WHERE dataset = %(dataset)s AND NOT {keep}",params).rowcount
+        deleted = con.execute(f"DELETE FROM import_rows WHERE dataset_id = %(dataset)s AND NOT {keep}",params).rowcount
     return {"kept": kept, "deleted":deleted}
 
 def columns(dataset):
@@ -42,5 +42,5 @@ def columns(dataset):
         cur = con.execute(
             """SELECT key, array_agg(DISTINCT jsonb_typeof(value))
                FROM import_rows, jsonb_each(data)
-               WHERE dataset = %s GROUP BY key ORDER BY key""", (dataset,))
+               WHERE dataset_id = %s GROUP BY key ORDER BY key""", (dataset,))
         return [{"name": name, "types": types} for name, types in cur.fetchall()]

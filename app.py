@@ -5,8 +5,14 @@ from builder import sql_data_handler as SQL
 import os
 import secrets
 from pydantic import BaseModel
+from contextlib import asynccontextmanager
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app):
+    SQL.init_db()
+    yield
+
+app = FastAPI(lifespan=lifespan)
 
 def require_key(x_api_key: str = Header("")):
     expected = os.getenv("IMPORT_API_KEY", "")
@@ -22,17 +28,17 @@ def search_datasets(keyword: str = Query(pattern=r"\S"), limit : int = Query(5, 
 @app.post("/import", dependencies=[Depends(require_key)])
 def import_route(name: str, config: str | None = None, split: str = "train", cap: int = Query(1000, ge=1, le=1000)):
     try:
-        count = importer.import_dataset(name, config, split, cap)
+        dataset_id, count = importer.import_dataset(name, config, split, cap)
     except Exception as e:
         raise HTTPException(400, f"{type(e).__name__}: {e}")
-    return {"dataset": name, "rows": count}
+    return {"dataset_id": dataset_id, "dataset": name, "rows": count}
 
 @app.get("/preview")
-def preview_route(name: str, limit: int = Query(20, ge=1, le=100), offset:int = Query(0, ge=0)):
-    rows = importer.preview(name, limit, offset)
+def preview_route(dataset_id: int, limit: int = Query(20, ge=1, le=2000), offset: int = Query(0, ge=0)):
+    rows = importer.preview(dataset_id, limit, offset)
     if not rows:
-        raise HTTPException(404, "No rows  found. Import dataset first.")
-    return {"rows":rows}
+        raise HTTPException(404, "No rows found. Import dataset first.")
+    return {"rows": rows}
 
 @app.post("/originals", dependencies=[Depends(require_key)])
 def originals_route(name: str):
@@ -43,15 +49,15 @@ def originals_route(name: str):
     return {"dataset":name, "files": files}
 
 @app.post("/drop-column", dependencies=[Depends(require_key)])
-def drop_column_route(name: str, column: str):
+def drop_column_route(dataset_id:int, column: str):
     try:
-        rows = editor.drop_column(name, column)
+        rows = editor.drop_column(dataset_id, column)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return {"dataset":name, "dropped":column, "rows":rows}
+    return {"dataset_id":dataset_id, "dropped":column, "rows":rows}
 
 class RowFilter(BaseModel):
-    name: str
+    dataset_id: int
     column: str
     op: str
     value: str | int | float | bool
@@ -59,36 +65,36 @@ class RowFilter(BaseModel):
 @app.post("/filter", dependencies=[Depends(require_key)])
 def filter_route(f: RowFilter):
     try:
-        result = editor.filter_rows(f.name, f.column, f.op, f.value)
+        result = editor.filter_rows(f.dataset_id, f.column, f.op, f.value)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return {"dataset": f.name, **result}
+    return {"dataset": f.dataset_id, **result}
 
 @app.get("/columns")
-def columns_route(name: str):
-    columns = editor.columns(name)
+def columns_route(dataset_id: int):
+    columns = editor.columns(dataset_id)
     if not columns:
         raise HTTPException(404, "No columns found. Import dataset first.")
-    return {"dataset": name, "columns":columns}
+    return {"dataset_id": dataset_id, "columns":columns}
 
 class AgentPrompt(BaseModel):
-    name: str
+    dataset_id: int
     prompt: str
 
 class AgentActions(BaseModel):
-    name: str
+    dataset_id: int
     actions: list[dict]
 
 @app.post("/agent/plan", dependencies=[Depends(require_key)])
 def agent_plan_route(body: AgentPrompt):
     try:
-        return agent.plan(body.name, body.prompt)
+        return agent.plan(body.dataset_id, body.prompt)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
 @app.post("/agent/apply", dependencies=[Depends(require_key)])
 def agent_apply_route(body: AgentActions):
     try:
-        return {"results": agent.apply(body.name, body.actions)}
+        return {"results": agent.apply(body.dataset_id, body.actions)}
     except ValueError as e:
         raise HTTPException(400, str(e))

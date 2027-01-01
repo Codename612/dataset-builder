@@ -21,28 +21,28 @@ def _jsonable(row):
     text = json.dumps(row, default=str)
     return _clean(json.loads(text, parse_constant=lambda _:None))
 
-def _init(con):
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS import_rows (
-            dataset TEXT,
-            row_num INTEGER,
-            data JSONB NOT NULL,
-            PRIMARY KEY (dataset, row_num)
-        )
-    """)
-
-def import_dataset(name, config = None, split = 'train', cap=1000):
+def import_dataset(name, config=None, split="train", cap=1000, project_id=1):
     stream = load_dataset(name, config, split=split, streaming=True)
-    rows = [(name, i, Jsonb(_jsonable(r))) for i, r in enumerate(islice(stream, cap))]
-    with psycopg.connect(DATABASE_URL) as con:
-        _init(con)
-        con.execute("DELETE FROM import_rows WHERE dataset = %s", (name,))
-        con.cursor().executemany("INSERT INTO import_rows VALUES (%s, %s, %s)", rows)
-    return len(rows)
+    rows = [Jsonb(_jsonable(r)) for r in islice(stream, cap)]
 
-def preview(name, limit, offset):
     with psycopg.connect(DATABASE_URL) as con:
-        _init(con)
-        cur = con.execute("""SELECT data FROM import_rows WHERE dataset = %s ORDER BY row_num LIMIT %s OFFSET %s""",
-                            (name, limit, offset))
+        dataset_id = con.execute(
+            """INSERT INTO project_datasets (project_id, hf_name, config, split)
+               VALUES (%s, %s, %s, %s) RETURNING id""",
+            (project_id, name, config, split),
+        ).fetchone()[0]
+        con.cursor().executemany(
+            "INSERT INTO import_rows VALUES (%s, %s, %s)",
+            [(dataset_id, i, data) for i, data in enumerate(rows)],
+        )
+    return dataset_id, len(rows)
+
+
+def preview(dataset_id, limit, offset):
+    with psycopg.connect(DATABASE_URL) as con:
+        cur = con.execute(
+            """SELECT data FROM import_rows WHERE dataset_id = %s
+               ORDER BY row_num LIMIT %s OFFSET %s""",
+            (dataset_id, limit, offset),
+        )
         return [r[0] for r in cur.fetchall()]
