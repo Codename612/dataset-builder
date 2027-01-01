@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Query, HTTPException, Depends, Header
+from fastapi import FastAPI, Query, HTTPException, Depends, Header, APIRouter
+from fastapi.staticfiles import StaticFiles
 from builder import importer, originals, editor, agent
 from builder.search import search
 from builder import sql_data_handler as SQL
@@ -13,6 +14,8 @@ async def lifespan(app):
     yield
 
 app = FastAPI(lifespan=lifespan)
+
+router = APIRouter(prefix="/api")
 
 def require_key(x_api_key: str = Header("")):
     expected = os.getenv("IMPORT_API_KEY", "")
@@ -98,3 +101,8 @@ def agent_apply_route(body: AgentActions):
         return {"results": agent.apply(body.dataset_id, body.actions)}
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+app.include_router(router)
+
+if os.path.isdir("frontend/dist"):
+    app.mount("/", StaticFiles(directory="frontend/dist", html=True))
