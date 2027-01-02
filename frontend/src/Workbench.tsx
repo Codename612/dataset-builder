@@ -32,6 +32,7 @@ export function DataTable({ id, dropping = [] }: { id: number; dropping?: string
   })
   const rows: Record<string, unknown>[] = data?.rows ?? []
   const columns = Object.keys(rows[0] ?? {})
+  const total: number = data?.total ?? 0
 
   return (
     <section>
@@ -40,6 +41,9 @@ export function DataTable({ id, dropping = [] }: { id: number; dropping?: string
         <a href={`/api/download?dataset_id=${id}&format=csv`} download>Download CSV</a>{' '}
         <a href={`/api/download?dataset_id=${id}&format=json`} download>Download JSON</a>
       </p>
+      {data && (
+        <p>Rows {offset + 1}–{offset + rows.length} of {total.toLocaleString()}</p>
+      )}
       <div style={{ overflowX: 'auto' }}>
         <table>
           <thead><tr>{columns.map(c => <th key={c} className={dropping.includes(c) ? 'dropping' : ''}>{c}</th>)}</tr></thead>
@@ -55,7 +59,7 @@ export function DataTable({ id, dropping = [] }: { id: number; dropping?: string
         </table>
       </div>
       <button disabled={offset === 0} onClick={() => setOffset(offset - 20)}>Previous</button>{' '}
-      <button disabled={rows.length < 20} onClick={() => setOffset(offset + 20)}>Next</button>
+      <button disabled={offset + rows.length >= total} onClick={() => setOffset(offset + 20)}>Next</button>
     </section>
   )
 }

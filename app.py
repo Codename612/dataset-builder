@@ -44,7 +44,7 @@ def preview_route(dataset_id: int, limit: int = Query(20, ge=1, le=2000), offset
     rows = importer.preview(dataset_id, limit, offset)
     if not rows:
         raise HTTPException(404, "No rows found. Import dataset first.")
-    return {"rows": rows}
+    return {"rows": rows, "total": importer.count_rows(dataset_id)}
 
 @router.get("/download")
 def download_route(dataset_id: int, format: Literal["csv", "json"] = "csv"):

@@ -46,3 +46,9 @@ def preview(dataset_id, limit, offset):
             (dataset_id, limit, offset),
         )
         return [r[0] for r in cur.fetchall()]
+
+def count_rows(dataset_id):
+    with psycopg.connect(DATABASE_URL) as con:
+        return con.execute(
+            "SELECT count(*) FROM import_rows WHERE dataset_id = %s", (dataset_id,)
+        ).fetchone()[0]
