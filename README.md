@@ -128,5 +128,5 @@ Pushes to `master` build the frontend and deploy to Azure Web App through GitHub
 
 - Search and preview endpoints are public, so anyone who can reach a deployment can read imported rows.
 - There are no user accounts, and imports all go into one default project.
-- There is no export or download from the UI.
+- Downloads (CSV or JSON) contain the edited working copy, so at most the 1,000 imported rows.
 - The UI imports the default configuration's `train` split. Use the API for another configuration or split.

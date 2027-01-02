@@ -36,6 +36,10 @@ export function DataTable({ id, dropping = [] }: { id: number; dropping?: string
   return (
     <section>
       {error && <p>{error.message}</p>}
+      <p>
+        <a href={`/api/download?dataset_id=${id}&format=csv`} download>Download CSV</a>{' '}
+        <a href={`/api/download?dataset_id=${id}&format=json`} download>Download JSON</a>
+      </p>
       <div style={{ overflowX: 'auto' }}>
         <table>
           <thead><tr>{columns.map(c => <th key={c} className={dropping.includes(c) ? 'dropping' : ''}>{c}</th>)}</tr></thead>

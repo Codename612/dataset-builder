@@ -1,10 +1,13 @@
 from fastapi import FastAPI, Query, HTTPException, Depends, Header, APIRouter
 from fastapi.staticfiles import StaticFiles
-from builder import importer, originals, editor, agent
+from builder import importer, originals, editor, agent, download
 from builder.search import search
 from builder import sql_data_handler as SQL
 import os
+import re
 import secrets
+from typing import Literal
+from fastapi.responses import Response
 from pydantic import BaseModel
 from contextlib import asynccontextmanager
 
@@ -42,6 +45,21 @@ def preview_route(dataset_id: int, limit: int = Query(20, ge=1, le=2000), offset
     if not rows:
         raise HTTPException(404, "No rows found. Import dataset first.")
     return {"rows": rows}
+
+@router.get("/download")
+def download_route(dataset_id: int, format: Literal["csv", "json"] = "csv"):
+    name, rows = download.load(dataset_id)
+    if not rows:
+        raise HTTPException(404, "No rows found. Import dataset first.")
+    if format == "csv":
+        # the BOM makes Excel read the file as UTF-8
+        body, media_type = "\ufeff" + download.to_csv(rows), "text/csv; charset=utf-8"
+    else:
+        body, media_type = download.to_json(rows), "application/json"
+    filename = re.sub(r"[^A-Za-z0-9._-]+", "_", name) + f"_{dataset_id}.{format}"
+    # "replace" guards against lone surrogates, which UTF-8 can't encode
+    return Response(body.encode("utf-8", "replace"), media_type=media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 @router.post("/originals", dependencies=[Depends(require_key)])
 def originals_route(name: str):
