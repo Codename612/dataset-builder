@@ -1,4 +1,4 @@
-# Dataset Builder
+# Dataset Builder (README CURRENTLY OUTDATED)
 
 A web app for finding public datasets, importing Hugging Face datasets into PostgreSQL, and editing them by hand or with an AI agent that proposes changes for you to approve.
 
