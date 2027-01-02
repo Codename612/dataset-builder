@@ -46,15 +46,16 @@ export function EditPanel({ id, apiKey, onChanged }: {
   }
 
   return (
-    <div>
-      <select value={column} onChange={e => setColumn(e.target.value)}>
+    <div className="panel">
+      <h2>Edit</h2>
+      <select aria-label="Column" value={column} onChange={e => setColumn(e.target.value)}>
         <option value="">Choose a column</option>
         {columns.map(c => <option key={c.name}>{c.name}</option>)}
       </select>
-      <button disabled={!selected || edit.isPending}
+      <button className="delete" disabled={!selected || edit.isPending}
         onClick={() => run('drop', `Drop column "${column}"?`)}>Drop column</button>
 
-      <select value={op} onChange={e => setOp(e.target.value)}>
+      <select aria-label="Condition" value={op} onChange={e => setOp(e.target.value)}>
         <option value="eq">equals</option>
         <option value="ne">does not equal</option>
         <option value="gt">greater than</option>
@@ -62,7 +63,7 @@ export function EditPanel({ id, apiKey, onChanged }: {
         <option value="contains">contains</option>
       </select>
       <input value={value} onChange={e => setValue(e.target.value)} placeholder="Value" />
-      <button disabled={!selected || value === '' || edit.isPending}
+      <button className="delete" disabled={!selected || value === '' || edit.isPending}
         onClick={() => run('filter', 'Keep matching rows and delete the rest?')}>Filter</button>
       {edit.error && <p>{edit.error.message}</p>}
     </div>

@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Query, HTTPException, Depends, Header, APIRouter
 from fastapi.staticfiles import StaticFiles
-from builder import importer, originals, editor, agent, download
+from builder import importer, originals, editor, agent, download, files
 from builder.search import search
 from builder import sql_data_handler as SQL
 import os
@@ -8,7 +8,8 @@ import re
 import secrets
 from typing import Literal
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from contextlib import asynccontextmanager
 
 @asynccontextmanager
@@ -32,12 +33,30 @@ def search_datasets(keyword: str = Query(pattern=r"\S"), limit : int = Query(5, 
     return {"results": datasets, "errors": errors}
 
 @router.post("/import", dependencies=[Depends(require_key)])
-def import_route(name: str, config: str | None = None, split: str = "train", cap: int = Query(1000, ge=1, le=1000)):
+def import_route(name: str, config: str | None = None, split: str = "train", cap: int = Query(1000, ge=1, le=1000), project_id: int = 1):
+    if SQL.get_project(project_id) is None:
+        raise HTTPException(404, "Project not found")
     try:
-        dataset_id, count = importer.import_dataset(name, config, split, cap)
+        dataset_id, count = importer.import_dataset(name, config, split, cap, project_id)
     except Exception as e:
         raise HTTPException(400, f"{type(e).__name__}: {e}")
     return {"dataset_id": dataset_id, "dataset": name, "rows": count}
+
+@router.post("/import-file", dependencies=[Depends(require_key)])
+def import_file_route(url: str, project_id: int = 1, cap: int = Query(1000, ge=1, le=1000)):
+    if SQL.get_project(project_id) is None:
+        raise HTTPException(404, "Project not found")
+    # file links come from our saved search results, never from the request
+    found = SQL.find_dataset(url)
+    if found is None:
+        raise HTTPException(404, "Search for this dataset first")
+    source, name, dataset_files = found
+    try:
+        rows, file_name = files.load_rows(source, url, dataset_files, cap)
+        dataset_id, count = importer.store_rows(name, file_name, source, rows, project_id)
+    except Exception as e:
+        raise HTTPException(400, f"{type(e).__name__}: {e}")
+    return {"dataset_id": dataset_id, "dataset": name, "file": file_name, "rows": count}
 
 @router.get("/preview")
 def preview_route(dataset_id: int, limit: int = Query(20, ge=1, le=2000), offset: int = Query(0, ge=0)):
@@ -120,7 +139,36 @@ def agent_apply_route(body: AgentActions):
     except ValueError as e:
         raise HTTPException(400, str(e))
 
+class NewProject(BaseModel):
+    name: str = Field(min_length=1, max_length=100, pattern=r"\S")
+
+@router.get("/projects")
+def list_projects_route():
+    return SQL.list_projects()
+
+@router.post("/projects", dependencies=[Depends(require_key)])
+def create_project_route(body: NewProject):
+    return SQL.create_project(body.name.strip())
+
+@router.get("/projects/{project_id}")
+def get_project_route(project_id: int):
+    project = SQL.get_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    return project
+
 app.include_router(router)
 
+class SPAStaticFiles(StaticFiles):
+    """Serves index.html for page URLs that React Router handles."""
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as e:
+            # unknown API routes and missing files should still be 404s
+            if e.status_code != 404 or path.startswith(("api", "assets")):
+                raise
+            return await super().get_response("index.html", scope)
+
 if os.path.isdir("frontend/dist"):
-    app.mount("/", StaticFiles(directory="frontend/dist", html=True))
+    app.mount("/", SPAStaticFiles(directory="frontend/dist", html=True))

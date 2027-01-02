@@ -1,6 +1,7 @@
 import os
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 DATABASE_URL = (
     os.getenv("DATABASE_URL")
@@ -36,6 +37,42 @@ def init_db():
     with psycopg.connect(DATABASE_URL) as con:
         con.execute(SCHEMA)
 
+def find_dataset(url):
+    with psycopg.connect(DATABASE_URL) as con:
+        return con.execute(
+            "SELECT source, name, files FROM datasets WHERE url = %s", (url,)
+        ).fetchone()
+
+def list_projects():
+    with psycopg.connect(DATABASE_URL) as con:
+        rows = con.execute(
+            """SELECT p.id, p.name, count(d.id) FROM projects p
+               LEFT JOIN project_datasets d ON d.project_id = p.id
+               GROUP BY p.id ORDER BY p.id"""
+        ).fetchall()
+    return [{"id": i, "name": n, "datasets": c} for i, n, c in rows]
+
+def create_project(name):
+    with psycopg.connect(DATABASE_URL) as con:
+        project_id = con.execute(
+            "INSERT INTO projects (name) VALUES (%s) RETURNING id", (name,)
+        ).fetchone()[0]
+    return {"id": project_id, "name": name, "datasets": 0}
+
+def get_project(project_id):
+    with psycopg.connect(DATABASE_URL) as con:
+        project = con.execute(
+            "SELECT name FROM projects WHERE id = %s", (project_id,)
+        ).fetchone()
+        if project is None:
+            return None
+        rows = con.execute(
+            """SELECT id, hf_name FROM project_datasets
+               WHERE project_id = %s ORDER BY id""", (project_id,)
+        ).fetchall()
+    return {"id": project_id, "name": project[0],
+            "datasets": [{"id": i, "name": n} for i, n in rows]}
+
 def save_datasets(datasets):
     with psycopg.connect(DATABASE_URL) as con:
         con.execute("""
@@ -46,13 +83,15 @@ def save_datasets(datasets):
                 description TEXT
             )
         """)
+        con.execute("ALTER TABLE datasets ADD COLUMN IF NOT EXISTS files JSONB")
         con.cursor().executemany(
-            """INSERT INTO datasets (url, name, source, description)
-               VALUES (%(url)s, %(name)s, %(source)s, %(description)s)
+            """INSERT INTO datasets (url, name, source, description, files)
+               VALUES (%(url)s, %(name)s, %(source)s, %(description)s, %(files)s)
                ON CONFLICT (url) DO UPDATE SET
                    name = EXCLUDED.name,
                    source = EXCLUDED.source,
-                   description = EXCLUDED.description""",
-            datasets,
+                   description = EXCLUDED.description,
+                   files = EXCLUDED.files""",
+            [{**d, "files": Jsonb(d.get("files", []))} for d in datasets],
         )
     #print(f"Saved {len(datasets)} sources")

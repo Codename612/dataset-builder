@@ -4,13 +4,15 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 export async function request(url:string, init?:RequestInit) {
     const res = await fetch(url, init)
     const body = await res.json().catch(() => null)
-    if (!res.ok) throw new Error(body?.detail ?? 'Request failed (${res.status})')
+    if (!res.ok) throw new Error(body?.detail ?? `Request failed (${res.status})`)
         return body     
 }
 
-export function ImportButton({ name, apiKey, onImported }: { name: string; apiKey: string; onImported: (id: number) => void }) {
+export function ImportButton({ source, name, url, projectId, apiKey, onImported }: { source: string; name: string; url: string; projectId: number; apiKey: string; onImported: (id: number) => void }) {
   const m = useMutation({
-    mutationFn: () => request(`/api/import?${new URLSearchParams({ name })}`,
+    mutationFn: () => request(source === 'huggingface'
+      ? `/api/import?${new URLSearchParams({ name, project_id: String(projectId) })}`
+      : `/api/import-file?${new URLSearchParams({ url, project_id: String(projectId) })}`,
       { method: 'POST', headers: { 'X-Api-Key': apiKey } }),
     onSuccess: data => onImported(data.dataset_id),
   })
@@ -35,7 +37,7 @@ export function DataTable({ id, dropping = [] }: { id: number; dropping?: string
   const total: number = data?.total ?? 0
 
   return (
-    <section>
+    <section className="table-block">
       {error && <p>{error.message}</p>}
       <p>
         <a href={`/api/download?dataset_id=${id}&format=csv`} download>Download CSV</a>{' '}
@@ -44,7 +46,7 @@ export function DataTable({ id, dropping = [] }: { id: number; dropping?: string
       {data && (
         <p>Rows {offset + 1}–{offset + rows.length} of {total.toLocaleString()}</p>
       )}
-      <div style={{ overflowX: 'auto' }}>
+      <div className="table-scroll">
         <table>
           <thead><tr>{columns.map(c => <th key={c} className={dropping.includes(c) ? 'dropping' : ''}>{c}</th>)}</tr></thead>
           <tbody>

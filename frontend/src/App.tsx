@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { Link, NavLink, useNavigate, useParams } from 'react-router'
+import { request } from './Workbench'
+import { useApiKey, ApiKeyInput } from './Projects'
 import { ImportButton, DataTable } from './Workbench'
 import { EditPanel } from './EditPanel'
 import { AgentPanel } from './AgentPanel'
@@ -16,8 +19,8 @@ type SearchResponse = {
   errors: Record<string, string>
 }
 
-async function searchDatasets(keyword: string): Promise<SearchResponse> {
-  const params = new URLSearchParams({ keyword, limit: '5' })
+async function searchDatasets(keyword: string, limit: number): Promise<SearchResponse> {
+  const params = new URLSearchParams({ keyword, limit: String(limit) })
   const res = await fetch(`/api/search?${params}`)
 
   if (!res.ok) throw new Error(`Search failed (${res.status})`)
@@ -32,24 +35,37 @@ export default function App() {
   const queryClient = useQueryClient()
   const [version, setVersion] = useState(0)
 
-  const [dropping, setDropping] = useState<string[]>([])
+  const params = useParams()
+  const navigate = useNavigate()
+  const projectId = Number(params.projectId)
+  const project = useQuery({
+    queryKey: ['project', projectId],
+    queryFn: () => request(`/api/projects/${projectId}`),
+  })
+  const datasets: { id: number; name: string }[] = project.data?.datasets ?? []
+  // only show a dataset that belongs to this project
+  const datasetId = datasets.find(d => d.id === Number(params.datasetId))?.id ?? null
 
-  // API key and imported dataset state
-  const [apiKey, setApiKey] = useState(
-    () => sessionStorage.getItem('apiKey') ?? ''
-  )
+  const [tab, setTab] = useState<'search' | 'data'>(params.datasetId ? 'data' : 'search')
 
-  const [datasetId, setDatasetId] = useState<number | null>(null)
+  const [marked, setMarked] = useState<{ id: number | null; columns: string[] }>({ id: null, columns: [] })
+  const dropping = marked.id === datasetId ? marked.columns : []
+
+  const [apiKey, setApiKey] = useApiKey()
+
+  const [limit, setLimit] = useState(5)
 
   const { data, error, isFetching } = useQuery({
-    queryKey: ['search', keyword],
-    queryFn: () => searchDatasets(keyword),
+    queryKey: ['search', keyword, limit],
+    queryFn: () => searchDatasets(keyword, limit),
     enabled: keyword !== '',
+    placeholderData: keepPreviousData, // keeps the list on screen while loading
   })
 
   function submit(e: FormEvent) {
     e.preventDefault()
     setKeyword(text.trim())
+    setLimit(5)
   }
 
   function refresh(){
@@ -59,32 +75,18 @@ export default function App() {
   }
 
   return (
-    <main>
-      <h1>Dataset Builder</h1>
+    <main data-tab={tab}>
+      <header>
+      <h1><Link to="/">Dataset Builder</Link>{project.data && ` / ${project.data.name}`}</h1>
+      <ApiKeyInput value={apiKey} onChange={setApiKey} />
+      </header>
 
-      {/* API key input */}
-      <input
-        type="password"
-        placeholder="API key"
-        value={apiKey}
-        onChange={e => {
-          setApiKey(e.target.value)
-          sessionStorage.setItem('apiKey', e.target.value)
-        }}
-      />
+      <nav>
+        <button aria-pressed={tab === 'search'} onClick={() => setTab('search')}>Search</button>
+        <button aria-pressed={tab === 'data'} onClick={() => setTab('data')}>Data</button>
+      </nav>
 
-      {/* Imported dataset table */}
-      {datasetId !== null && (
-        <>
-          <EditPanel key={`edit-${datasetId}`} id={datasetId} apiKey={apiKey}
-            onChanged={refresh} />
-          <AgentPanel key={`agent-${datasetId}`} id={datasetId} apiKey={apiKey}
-            onDropping={setDropping} onChanged={refresh} />
-          <DataTable key={`${datasetId}-${version}`} id={datasetId}
-            dropping={dropping} />
-        </>
-      )}
-
+      <section className="search-pane">
       <form onSubmit={submit}>
         <input
           value={text}
@@ -124,15 +126,55 @@ export default function App() {
 
             <p>{d.description}</p>
 
-            {/* Hugging Face import button */}
-            {d.source === 'huggingface' && (
-              <ImportButton name={d.name} apiKey={apiKey}
-                onImported={id => { setDatasetId(id); setDropping([]) }}
+            <ImportButton source={d.source} name={d.name} url={d.url} projectId={projectId} apiKey={apiKey}
+                onImported={async id => {
+                  await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+                  setTab('data')
+                  navigate(`/projects/${projectId}/datasets/${id}`)
+                }}
               />
-            )}
           </li>
         ))}
       </ul>
+
+      {data && data.results.length > 0 && limit < 25 && (
+        <button className="plain" disabled={isFetching} onClick={() => setLimit(limit + 5)}>
+          Show more
+        </button>
+      )}
+      </section>
+
+      <section className="data-pane">
+      {project.error && <p>{project.error.message}</p>}
+
+      {datasets.length > 0 && (
+        <div className="saved">
+          {datasets.map(d => (
+            <NavLink key={d.id} to={`/projects/${projectId}/datasets/${d.id}`}>
+              {d.name} #{d.id}
+            </NavLink>
+          ))}
+        </div>
+      )}
+
+      {datasetId === null && (
+        <p className="empty">
+          {datasets.length ? 'Open a saved dataset, or import another.' : 'Import a dataset to see its rows here.'}
+        </p>
+      )}
+
+      {/* Imported dataset table */}
+      {datasetId !== null && (
+        <>
+          <DataTable key={`${datasetId}-${version}`} id={datasetId}
+            dropping={dropping} />
+          <EditPanel key={`edit-${datasetId}`} id={datasetId} apiKey={apiKey}
+            onChanged={refresh} />
+          <AgentPanel key={`agent-${datasetId}`} id={datasetId} apiKey={apiKey}
+            onDropping={columns => setMarked({ id: datasetId, columns })} onChanged={refresh} />
+        </>
+      )}
+      </section>
     </main>
   )
 }

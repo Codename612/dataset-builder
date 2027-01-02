@@ -23,7 +23,10 @@ def _jsonable(row):
 
 def import_dataset(name, config=None, split="train", cap=1000, project_id=1):
     stream = load_dataset(name, config, split=split, streaming=True)
-    rows = [Jsonb(_jsonable(r)) for r in islice(stream, cap)]
+    return store_rows(name, config, split, islice(stream, cap), project_id)
+
+def store_rows(name, config, split, records, project_id=1):
+    rows = [Jsonb(_jsonable(r)) for r in records]
 
     with psycopg.connect(DATABASE_URL) as con:
         dataset_id = con.execute(

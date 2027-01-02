@@ -44,7 +44,8 @@ export function AgentPanel({ id, apiKey, onDropping, onChanged }: {
   const failed = apply.data?.results.find((r: { error?: string }) => r.error)
 
   return (
-    <div>
+    <div className="panel">
+      <h2>Agent</h2>
       <form onSubmit={submit}>
         <input value={prompt} onChange={e => setPrompt(e.target.value)}
           placeholder="Ask for a change…" />
@@ -59,9 +60,9 @@ export function AgentPanel({ id, apiKey, onDropping, onChanged }: {
           {plan.data.actions.length > 0 && (
             <>
               <ul>{plan.data.actions.map((a, i) => <li key={i}>{describe(a)}</li>)}</ul>
-              <button disabled={apply.isPending}
+              <button className="delete" disabled={apply.isPending}
                 onClick={() => apply.mutate(plan.data.actions)}>Apply</button>{' '}
-              <button disabled={apply.isPending}
+              <button className="plain" disabled={apply.isPending}
                 onClick={() => { plan.reset(); onDropping([]) }}>Discard</button>
             </>
           )}

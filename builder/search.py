@@ -12,13 +12,14 @@ def _get(url, params, headers=None):
     response.raise_for_status()
     return response.json()
 
-def _record(source, title, url, description):
+def _record(source, title, url, description, files=None):
     text = re.sub(r"<[^>]+>", "", html.unescape(description or ""))
     return {
         "source": source,
         "name": title or "(untitled)",
         "url": url or "",
-        "description": " ".join(text.split())[:300]
+        "description": " ".join(text.split())[:300],
+        "files": files or []
     }
 
 def search_huggingface(keyword, limit):
@@ -35,7 +36,9 @@ def search_zenodo(keyword, limit):
                 {"q": keyword, "type": "dataset", "size": min(limit, 25)})
     return [_record("zenodo", r["metadata"].get("title"),
                     r.get("links", {}).get("self_html"),
-                    r["metadata"].get("description"))
+                    r["metadata"].get("description"),
+                    [{"name": f.get("key"), "url": f.get("links", {}).get("self")}
+                     for f in r.get("files", [])])
             for r in data["hits"]["hits"]]
 
 
@@ -48,7 +51,10 @@ def search_datagov(keyword, limit):
     return [_record("data.gov", d.get("title"),
                     d.get("dcat", {}).get("landingPage")
                     or f"https://catalog.data.gov/dataset/{d.get('slug', '')}",
-                    d.get("description"))
+                    d.get("description"),
+                    [{"name": (x.get("downloadURL") or "").split("?")[0].split("/")[-1],
+                      "format": x.get("mediaType"), "url": x.get("downloadURL")}
+                     for x in d.get("dcat", {}).get("distribution") or []])
             for d in data["results"]]
 
 
@@ -57,7 +63,10 @@ def search_open_canada(keyword, limit):
                 {"q": keyword, "rows": limit})
     return [_record("open.canada.ca", d.get("title"),
                     f"https://open.canada.ca/data/en/dataset/{d['id']}",
-                    d.get("notes"))
+                    d.get("notes"),
+                    [{"name": x.get("url", "").split("/")[-1],
+                      "format": x.get("format"), "url": x.get("url")}
+                     for x in d.get("resources", [])])
             for d in data["result"]["results"]]
 
 
