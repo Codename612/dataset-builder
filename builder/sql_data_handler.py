@@ -28,6 +28,22 @@ SCHEMA = """
         data JSONB NOT NULL,
         PRIMARY KEY (dataset_id, row_num)
         );
+        CREATE TABLE IF NOT EXISTS original_rows (
+        dataset_id INT REFERENCES project_datasets
+            ON DELETE CASCADE,
+        row_num INT,
+        data JSONB NOT NULL,
+        PRIMARY KEY (dataset_id, row_num)
+        );
+        CREATE TABLE IF NOT EXISTS dataset_actions (
+        id SERIAL PRIMARY KEY,
+        dataset_id INT NOT NULL REFERENCES project_datasets
+            ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        params JSONB NOT NULL,
+        snapshot JSONB,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
         INSERT INTO projects (name)
         SELECT 'Default'
         WHERE NOT EXISTS (SELECT 1 FROM projects);

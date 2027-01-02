@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { Link, NavLink, useNavigate, useParams } from 'react-router'
 import { request } from './Workbench'
+import { SqlPanel } from './SqlPanel'
+import { HistoryPanel } from './HistoryPanel'
 import { useApiKey, ApiKeyInput } from './Projects'
 import { ImportButton, DataTable } from './Workbench'
 import { EditPanel } from './EditPanel'
@@ -166,12 +168,18 @@ export default function App() {
       {/* Imported dataset table */}
       {datasetId !== null && (
         <>
-          <DataTable key={`${datasetId}-${version}`} id={datasetId}
-            dropping={dropping} />
           <EditPanel key={`edit-${datasetId}`} id={datasetId} apiKey={apiKey}
             onChanged={refresh} />
-          <AgentPanel key={`agent-${datasetId}`} id={datasetId} apiKey={apiKey}
-            onDropping={columns => setMarked({ id: datasetId, columns })} onChanged={refresh} />
+          <DataTable key={`${datasetId}-${version}`} id={datasetId}
+            dropping={dropping} />
+          <div className="tools">
+            <AgentPanel key={`agent-${datasetId}`} id={datasetId} apiKey={apiKey}
+              onDropping={columns => setMarked({ id: datasetId, columns })} onChanged={refresh} />
+            <SqlPanel key={`sql-${datasetId}`} id={datasetId} apiKey={apiKey}
+              onChanged={refresh} />
+          </div>
+          <HistoryPanel key={`history-${datasetId}`} id={datasetId} version={version}
+            apiKey={apiKey} onChanged={refresh} />
         </>
       )}
       </section>

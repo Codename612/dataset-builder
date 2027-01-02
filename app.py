@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Query, HTTPException, Depends, Header, APIRouter
 from fastapi.staticfiles import StaticFiles
-from builder import importer, originals, editor, agent, download, files
+from builder import importer, originals, editor, agent, download, files, sql_terminal, revert
 from builder.search import search
 from builder import sql_data_handler as SQL
 import os
@@ -57,6 +57,31 @@ def import_file_route(url: str, project_id: int = 1, cap: int = Query(1000, ge=1
     except Exception as e:
         raise HTTPException(400, f"{type(e).__name__}: {e}")
     return {"dataset_id": dataset_id, "dataset": name, "file": file_name, "rows": count}
+
+class SqlQuery(BaseModel):
+    query: str = Field(min_length=1, max_length=5000)
+
+@router.post("/datasets/{dataset_id}/sql", dependencies=[Depends(require_key)])
+def sql_route(dataset_id: int, body: SqlQuery):
+    try:
+        return sql_terminal.run(dataset_id, body.query)
+    except Exception as e:
+        raise HTTPException(400, f"{type(e).__name__}: {e}")
+
+class Revert(BaseModel):
+    action_id: int = Field(ge=0)
+
+@router.get("/datasets/{dataset_id}/history")
+def history_route(dataset_id: int):
+    return revert.list_actions(dataset_id)
+
+@router.post("/datasets/{dataset_id}/revert", dependencies=[Depends(require_key)])
+def revert_route(dataset_id: int, body: Revert):
+    try:
+        revert.revert(dataset_id, body.action_id)
+    except Exception as e:
+        raise HTTPException(400, f"{type(e).__name__}: {e}")
+    return {"dataset": dataset_id}
 
 @router.get("/preview")
 def preview_route(dataset_id: int, limit: int = Query(20, ge=1, le=2000), offset: int = Query(0, ge=0)):
